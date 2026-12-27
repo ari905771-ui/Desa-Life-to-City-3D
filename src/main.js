@@ -1,7 +1,7 @@
 import "./style.css";
 import {
   Engine, Scene, Vector3, HemisphericLight, DirectionalLight, Color4,
-  Color3, MeshBuilder, StandardMaterial, FollowCamera
+  Color3, MeshBuilder, StandardMaterial, FollowCamera, TransformNode
 } from "@babylonjs/core";
 
 const canvas = document.getElementById("game");
