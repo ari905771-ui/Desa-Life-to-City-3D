@@ -12,6 +12,19 @@ h1{font-size:clamp(26px,6vw,42px);color:#facc15;text-align:center;text-shadow:0 
 #btn-play{background:#22c55e;color:#052e16}#btn-upload-carter{background:#3b82f6;color:white}#btn-upload-map{background:#f97316;color:white}
 #hud{position:fixed;inset:0;z-index:10;pointer-events:none;display:none}
 #top-left{position:absolute;top:12px;left:12px;padding:10px 13px;border-left:4px solid #facc15;border-radius:9px;background:#0f172acc}
+#minimap-wrap{position:absolute;top:14px;left:14px;width:154px;height:154px;border:3px solid #ddd;border-radius:50%;overflow:hidden;background:#24191be8;box-shadow:0 4px 18px #0009}
+#minimap{width:100%;height:100%}
+#pause-screen{position:absolute;inset:0;background:#050914d9;display:none;align-items:center;justify-content:center;pointer-events:auto}
+#pause-card{background:#172033;padding:25px;border:1px solid #94a3b8;border-radius:16px;min-width:230px;text-align:center}
+#pause-card h2{color:#facc15;margin-bottom:16px}
+#pause-card button{display:block;width:100%;margin:8px 0;padding:12px;border:0;border-radius:9px;font-weight:800}
+#combat-hud{position:absolute;right:16px;top:14px;text-align:right;text-shadow:0 2px 5px #000;font-weight:900}
+#ammo{font-size:22px}#weapon-name{font-size:14px;color:#e2e8f0}#cash{font-size:30px;color:white}
+#crosshair{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:28px;color:white;text-shadow:0 1px 5px black;display:none}
+#aim-btn{background:#2563eb!important}
+#action-buttons{grid-template-columns:repeat(2,64px)}
+#joystick-zone,#action-buttons,#top-right{touch-action:none}
+@media(max-width:600px){#minimap-wrap{width:116px;height:116px;top:10px;left:10px}#top-left{top:135px;left:10px;padding:7px 9px}#combat-hud{top:10px;right:10px}#cash{font-size:24px}#action-buttons{grid-template-columns:repeat(2,58px);gap:7px;right:12px;bottom:16px}.act-btn{height:58px}#joystick-zone{width:108px;height:108px;left:16px;bottom:18px}}
 .name{color:#facc15;font-weight:900}.money{color:#4ade80;font-weight:800;font-size:13px}.mission{font-size:11px;color:#e2e8f0;margin-top:3px}
 #top-right{position:absolute;right:12px;top:12px;display:flex;gap:7px;pointer-events:auto}.hud-chip{padding:8px 10px;border:1px solid #64748b;border-radius:8px;background:#0f172add;color:white;font-weight:700}
 #joystick-zone{position:absolute;bottom:22px;left:22px;width:116px;height:116px;border-radius:50%;background:#ffffff20;border:2px solid #ffffff55;pointer-events:auto;touch-action:none}
@@ -36,11 +49,14 @@ h1{font-size:clamp(26px,6vw,42px);color:#facc15;text-align:center;text-shadow:0 
 <div style="font-size:11px;color:#cbd5e1;margin-top:12px;text-align:center">Auto-load: carter.glb + map.glb<br>Letakkan kedua file di folder yang sama dengan index.html</div>
 </div>
 <div id="hud">
+<div id="minimap-wrap"><canvas id="minimap" width="300" height="300"></canvas></div>
+<div id="combat-hud"><div id="ammo">200 <span style="color:#94a3b8">▰ 50</span></div><div id="weapon-name">Senapan serbu</div><div id="cash">$500</div></div><div id="crosshair">+</div>
 <div id="top-left"><div class="name">CARTER (FICTOR)</div><div class="money">Rp 50.000</div><div class="mission" id="mission-text">Misi: Kumpulkan 5 koin desa (0/5)</div><div class="money" id="health-text">❤️ Nyawa: 100</div></div>
-<div id="top-right"><button id="btn-weather" class="hud-chip">Cuaca: Cerah</button><button id="btn-menu" class="hud-chip">MENU</button></div>
+<div id="top-right"><button id="btn-weather" class="hud-chip">Cuaca: Cerah</button><button id="btn-pause" class="hud-chip">Ⅱ</button></div>
 <div id="status-toast"></div>
 <div id="joystick-zone"><div id="joystick-knob"></div></div>
-<div id="action-buttons"><button class="act-btn" id="btn-sprint">LARI</button><button class="act-btn" id="btn-jump">LOMPAT</button><button class="act-btn" id="btn-attack">SERBU</button><button class="act-btn" id="btn-weapon">SENJATA</button></div>
+<div id="action-buttons"><button class="act-btn" id="btn-sprint">LARI</button><button class="act-btn" id="btn-jump">LOMPAT</button><button class="act-btn" id="aim-btn">BIDIK</button><button class="act-btn" id="btn-attack">TEMBAK</button><button class="act-btn" id="btn-weapon">SENJATA</button></div>
+<div id="pause-screen"><div id="pause-card"><h2>GAME PAUSED</h2><button id="btn-resume">LANJUTKAN</button><button id="btn-restart">ULANGI POSISI</button><button id="btn-exit">MENU UTAMA</button></div></div>
 </div>
 <script type="module">
 import * as THREE from "three";
@@ -92,9 +108,18 @@ document.getElementById("file-map").onchange=e=>upload(e.target.files[0],"map");
 const menu=document.getElementById("menu-overlay"),hud=document.getElementById("hud");
 document.getElementById("btn-play").onclick=()=>{menu.style.opacity="0";setTimeout(()=>{menu.style.display="none";hud.style.display="block"},500)};
 document.getElementById("btn-menu").onclick=()=>{hud.style.display="none";menu.style.display="flex";setTimeout(()=>menu.style.opacity="1",10)};
+let paused=false;const pauseScreen=document.getElementById("pause-screen");
+function setPaused(v){paused=v;pauseScreen.style.display=v?"flex":"none";if(v)resetJoy()}
+document.getElementById("btn-pause").onclick=()=>setPaused(true);
+document.getElementById("btn-resume").onclick=()=>setPaused(false);
+document.getElementById("btn-restart").onclick=()=>{player.position.set(0,0,35);yaw=0;setPaused(false);toast("Posisi pemain diulang")};
+document.getElementById("btn-exit").onclick=()=>{setPaused(false);hud.style.display="none";menu.style.display="flex";menu.style.opacity="1"};
 const weather=[["Cerah",0x87ceeb,0x87ceeb,2],["Senja",0xf97316,0xfb923c,1.2],["Malam",0x101b35,0x1e293b,.45]];let wi=0;
 document.getElementById("btn-weather").onclick=e=>{wi=(wi+1)%weather.length;const w=weather[wi];scene.background.setHex(w[1]);scene.fog.color.setHex(w[2]);sun.intensity=w[3];e.target.textContent="Cuaca: "+w[0]};
-let joyX=0,joyY=0,sprinting=false,velY=0,grounded=true,yaw=0,lastX=null;const keys={};
+let joyX=0,joyY=0,sprinting=false,velY=0,grounded=true,yaw=0,pitch=.22,lastX=null,zoom=7,aiming=false,ammo=200;const keys={};
+const aimBtn=document.getElementById("aim-btn"),crosshair=document.getElementById("crosshair");
+aimBtn.onclick=()=>{aiming=!aiming;crosshair.style.display=aiming?"block":"none";aimBtn.style.background=aiming?"#16a34a":"#2563eb";toast(aiming?"Mode bidik aktif":"Mode bidik mati")};
+function updateAmmo(){document.getElementById("ammo").innerHTML=ammo+' <span style="color:#94a3b8">▰ 50</span>';document.getElementById("weapon-name").textContent=["Tangan kosong","Besi panjang","Senapan serbu"][weapon];document.getElementById("cash").textContent="$"+Math.floor(money/1000)}
 addEventListener("keydown",e=>{keys[e.code]=true;if(e.code==="Space")e.preventDefault()});addEventListener("keyup",e=>keys[e.code]=false);
 const zone=document.getElementById("joystick-zone"),knob=document.getElementById("joystick-knob");
 function joy(e){const t=e.touches?e.touches[0]:e,rect=zone.getBoundingClientRect(),dx=t.clientX-(rect.left+rect.width/2),dy=t.clientY-(rect.top+rect.height/2),d=Math.min(42,Math.hypot(dx,dy)),a=Math.atan2(dy,dx);joyX=Math.cos(a)*d/42;joyY=Math.sin(a)*d/42;knob.style.transform="translate("+Math.cos(a)*d+"px,"+Math.sin(a)*d+"px)"}
@@ -102,12 +127,17 @@ zone.addEventListener("pointerdown",e=>{zone.setPointerCapture(e.pointerId);joy(
 document.getElementById("btn-sprint").onclick=()=>{sprinting=!sprinting;toast(sprinting?"Mode lari aktif":"Mode jalan")};
 document.getElementById("btn-jump").onclick=()=>{if(grounded){velY=.22;grounded=false}};
 let weapon=0;document.getElementById("btn-weapon").onclick=()=>{weapon=(weapon+1)%3;toast("Senjata: "+["Tangan kosong","Besi panjang","Pistol"][weapon])};
-document.getElementById("btn-attack").onclick=()=>{if(attackCooldown>0)return;attackCooldown=.55;let target=null,best=weapon===2?12:3.2;for(const npc of npcs){if(npc.userData.hp<=0)continue;const d=npc.position.distanceTo(player.position);if(d<best){best=d;target=npc}}if(target){target.userData.hp--;target.position.x+=(target.position.x-player.position.x)*.18;target.position.z+=(target.position.z-player.position.z)*.18;if(target.userData.hp<=0){target.visible=false;money+=1000;updateHud();toast("Target dikalahkan • +Rp1.000")}else toast("Serangan kena! HP target: "+target.userData.hp)}else toast(weapon===2?"Tidak ada target dalam jangkauan":"Dekati target untuk menyerang")};
-renderer.domElement.addEventListener("pointerdown",e=>{if(e.clientX>innerWidth*.4)lastX=e.clientX});renderer.domElement.addEventListener("pointermove",e=>{if(lastX!==null&&e.buttons){yaw-=(e.clientX-lastX)*.006;lastX=e.clientX}});renderer.domElement.addEventListener("pointerup",()=>lastX=null);
-const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05),forward=(keys.KeyW||keys.ArrowUp?-1:0)+(keys.KeyS||keys.ArrowDown?1:0)+joyY,side=(keys.KeyD||keys.ArrowRight?1:0)+(keys.KeyA||keys.ArrowLeft?-1:0)+joyX;const speed=(sprinting||keys.ShiftLeft||keys.ShiftRight?.22:.12)*dt*60;
+document.getElementById("btn-attack").onclick=()=>{if(attackCooldown>0)return;if(weapon===2&&ammo<=0){toast("Peluru habis");return}if(weapon===2){ammo--;updateAmmo()}attackCooldown=.55;let target=null,best=weapon===2?12:3.2;for(const npc of npcs){if(npc.userData.hp<=0)continue;const d=npc.position.distanceTo(player.position);if(d<best){best=d;target=npc}}if(target){target.userData.hp--;target.position.x+=(target.position.x-player.position.x)*.18;target.position.z+=(target.position.z-player.position.z)*.18;if(target.userData.hp<=0){target.visible=false;money+=1000;updateHud();toast("Target dikalahkan • +Rp1.000")}else toast("Serangan kena! HP target: "+target.userData.hp)}else toast(weapon===2?"Tidak ada target dalam jangkauan":"Dekati target untuk menyerang")};
+let lastY=null;renderer.domElement.addEventListener("pointerdown",e=>{if(e.clientX>innerWidth*.35){lastX=e.clientX;lastY=e.clientY}});
+renderer.domElement.addEventListener("pointermove",e=>{if(lastX!==null&&e.buttons){yaw-=(e.clientX-lastX)*.006;pitch=THREE.MathUtils.clamp(pitch+(e.clientY-lastY)*.004,-.15,.85);lastX=e.clientX;lastY=e.clientY}});
+renderer.domElement.addEventListener("pointerup",()=>{lastX=lastY=null});
+renderer.domElement.addEventListener("wheel",e=>{zoom=THREE.MathUtils.clamp(zoom+e.deltaY*.008,3.5,11)},{passive:true});
+const mini=document.getElementById("minimap"),mctx=mini.getContext("2d");
+function drawMinimap(){const w=mini.width,h=mini.height,cx=w/2,cy=h/2,scale=2.2;mctx.clearRect(0,0,w,h);mctx.fillStyle="#392626";mctx.fillRect(0,0,w,h);mctx.save();mctx.translate(cx,cy);mctx.rotate(-yaw);mctx.fillStyle="#777";mctx.fillRect(-9,-150,18,300);mctx.fillStyle="#d8d0b0";for(let z=-130;z<150;z+=25)mctx.fillRect(-1,z,2,12);mctx.fillStyle="#e0b34e";for(const p of pickups)if(p.visible)mctx.fillRect((p.position.x-player.position.x)*scale-3,(p.position.z-player.position.z)*scale-3,6,6);mctx.fillStyle="#f87171";for(const n of npcs)if(n.visible)mctx.beginPath(),mctx.arc((n.position.x-player.position.x)*scale,(n.position.z-player.position.z)*scale,5,0,Math.PI*2),mctx.fill();mctx.restore();mctx.fillStyle="white";mctx.beginPath();mctx.moveTo(cx,cy-12);mctx.lineTo(cx-8,cy+8);mctx.lineTo(cx+8,cy+8);mctx.closePath();mctx.fill();mctx.strokeStyle="#fff";mctx.lineWidth=3;mctx.strokeRect(1,1,w-2,h-2)}
+const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);if(paused){renderer.render(scene,camera);return}const forward=(keys.KeyW||keys.ArrowUp?-1:0)+(keys.KeyS||keys.ArrowDown?1:0)+joyY,side=(keys.KeyD||keys.ArrowRight?1:0)+(keys.KeyA||keys.ArrowLeft?-1:0)+joyX;const speed=(sprinting||keys.ShiftLeft||keys.ShiftRight?.22:.12)*dt*60;
 if(Math.hypot(side,forward)>.06){const angle=Math.atan2(side,forward)+yaw;player.position.x+=Math.sin(angle)*speed;player.position.z+=Math.cos(angle)*speed;player.rotation.y=angle}collectCoins();attackCooldown=Math.max(0,attackCooldown-dt);for(const npc of npcs){if(!npc.visible)continue;npc.userData.phase+=dt*.7;npc.position.x=npc.userData.home.x+Math.sin(npc.userData.phase)*2.4;npc.position.z=npc.userData.home.z+Math.cos(npc.userData.phase*.8)*1.8;npc.rotation.y=Math.atan2(player.position.x-npc.position.x,player.position.z-npc.position.z)}
 if(keys.Space&&grounded){velY=.22;grounded=false}if(!grounded){player.position.y+=velY*dt*60;velY-=.012*dt*60;if(player.position.y<=0){player.position.y=0;velY=0;grounded=true}}
-const dist=7,target=new THREE.Vector3(player.position.x+Math.sin(yaw)*dist,player.position.y+3.1,player.position.z+Math.cos(yaw)*dist);camera.position.lerp(target,.12);camera.lookAt(player.position.x,player.position.y+1.25,player.position.z);renderer.render(scene,camera)}
+const dist=aiming?3.6:zoom,sideOffset=aiming?1.05:0,target=new THREE.Vector3(player.position.x+Math.sin(yaw)*dist+Math.cos(yaw)*sideOffset,player.position.y+2.1+pitch*2,player.position.z+Math.cos(yaw)*dist-Math.sin(yaw)*sideOffset);camera.position.lerp(target,.16);camera.fov=aiming?48:60;camera.updateProjectionMatrix();camera.lookAt(player.position.x+Math.sin(yaw)*4,player.position.y+1.35,player.position.z-Math.cos(yaw)*4);drawMinimap();renderer.render(scene,camera)}
 camera.position.set(0,4,42);animate();addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 </script>
 </body>
