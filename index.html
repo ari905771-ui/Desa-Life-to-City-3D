@@ -36,7 +36,7 @@ h1{font-size:clamp(26px,6vw,42px);color:#facc15;text-align:center;text-shadow:0 
 <div style="font-size:11px;color:#cbd5e1;margin-top:12px;text-align:center">Auto-load: carter.glb + map.glb<br>Letakkan kedua file di folder yang sama dengan index.html</div>
 </div>
 <div id="hud">
-<div id="top-left"><div class="name">CARTER (FICTOR)</div><div class="money">Rp 50.000</div><div class="mission">Misi: Jelajahi Desa sampai Kota</div></div>
+<div id="top-left"><div class="name">CARTER (FICTOR)</div><div class="money">Rp 50.000</div><div class="mission" id="mission-text">Misi: Kumpulkan 5 koin desa (0/5)</div><div class="money" id="health-text">❤️ Nyawa: 100</div></div>
 <div id="top-right"><button id="btn-weather" class="hud-chip">Cuaca: Cerah</button><button id="btn-menu" class="hud-chip">MENU</button></div>
 <div id="status-toast"></div>
 <div id="joystick-zone"><div id="joystick-knob"></div></div>
@@ -53,6 +53,7 @@ const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerW
 scene.add(new THREE.HemisphereLight(0xffffff,0x52634c,1.45));
 const sun=new THREE.DirectionalLight(0xffffff,2);sun.position.set(35,65,25);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);scene.add(sun);
 const loader=new GLTFLoader(),mapGroup=new THREE.Group(),player=new THREE.Group();scene.add(mapGroup,player);
+const npcGroup=new THREE.Group(),pickupGroup=new THREE.Group();scene.add(npcGroup,pickupGroup);
 const mat=(color,roughness=.9)=>new THREE.MeshStandardMaterial({color,roughness});
 const green=mat(0x47834c),roadMat=mat(0x303943),white=mat(0xe8e3c8),water=mat(0x4c9fa8,.25),wall=mat(0xe4c99b),roof=mat(0x9f4938),glass=mat(0x679eb5,.35);
 function addBox(parent,x,y,z,w,h,d,m){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
@@ -72,6 +73,13 @@ function makeFallbackMap(){
 }
 function makeFallbackPlayer(){const body=new THREE.Mesh(new THREE.CapsuleGeometry(.42,1,5,10),mat(0x263d72));body.position.y=1;body.castShadow=true;player.add(body);const head=new THREE.Mesh(new THREE.SphereGeometry(.28,16,12),mat(0xd69b75));head.position.y=1.8;head.castShadow=true;player.add(head)}
 makeFallbackMap();makeFallbackPlayer();player.position.set(0,0,35);
+// Gameplay: warga desa, koin misi, nyawa, dan progres uang.
+let money=50000,health=100,coins=0,attackCooldown=0;
+const pickups=[];
+for(let i=0;i<8;i++){const coin=new THREE.Mesh(new THREE.TorusGeometry(.38,.12,8,18),new THREE.MeshStandardMaterial({color:0xffd700,metalness:.75,roughness:.25}));coin.position.set((i%4-1.5)*9,1.05,18-Math.floor(i/4)*19);coin.rotation.x=Math.PI/2;coin.castShadow=true;pickupGroup.add(coin);pickups.push(coin)}
+const npcs=[];
+for(let i=0;i<4;i++){const npc=new THREE.Group();const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.34,.72,4,8),mat([0x2563eb,0x16a34a,0xdc8a25,0x9333ea][i]));torso.position.y=.75;npc.add(torso);const head=new THREE.Mesh(new THREE.SphereGeometry(.23,12,10),mat(0xd6a17e));head.position.y=1.45;npc.add(head);npc.position.set(-18+i*12,0,-12-i*5);npc.userData={home:npc.position.clone(),phase:i*1.7,hp:3};npcGroup.add(npc);npcs.push(npc)}
+function updateHud(){document.getElementById("mission-text").textContent=coins>=5?"Misi selesai! Desa berhasil dijelajahi":"Misi: Kumpulkan 5 koin desa ("+coins+"/5)";document.querySelector("#top-left .money").textContent="Rp "+money.toLocaleString("id-ID");document.getElementById("health-text").textContent="❤️ Nyawa: "+health}
 function toast(msg){const el=document.getElementById("status-toast");el.textContent=msg;el.style.display="block";clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.style.display="none",2600)}
 function fitModel(gltf,target,height,label){const model=gltf.scene;model.updateMatrixWorld(true);let bounds=new THREE.Box3().setFromObject(model),size=new THREE.Vector3();bounds.getSize(size);const max=Math.max(size.x,size.y,size.z)||1;model.scale.setScalar(height/max);model.updateMatrixWorld(true);bounds.setFromObject(model);model.position.y-=bounds.min.y;model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){o.material.side=THREE.DoubleSide}}});target.clear();target.add(model);toast(label+" berhasil dimuat")}
 function autoLoad(path,target,height,label){loader.load(path,g=>fitModel(g,target,height,label),undefined,()=>console.info(path+" belum ada; memakai model default"))}
@@ -93,10 +101,11 @@ function joy(e){const t=e.touches?e.touches[0]:e,rect=zone.getBoundingClientRect
 zone.addEventListener("pointerdown",e=>{zone.setPointerCapture(e.pointerId);joy(e)});zone.addEventListener("pointermove",e=>{if(e.buttons)joy(e)});function resetJoy(){joyX=joyY=0;knob.style.transform="translate(0,0)"}zone.addEventListener("pointerup",resetJoy);zone.addEventListener("pointercancel",resetJoy);
 document.getElementById("btn-sprint").onclick=()=>{sprinting=!sprinting;toast(sprinting?"Mode lari aktif":"Mode jalan")};
 document.getElementById("btn-jump").onclick=()=>{if(grounded){velY=.22;grounded=false}};
-let weapon=0;document.getElementById("btn-weapon").onclick=()=>{weapon=(weapon+1)%3;toast("Senjata: "+["Tangan kosong","Besi panjang","Pistol"][weapon])};document.getElementById("btn-attack").onclick=()=>toast("Aksi serang: "+["Tangan kosong","Besi panjang","Pistol"][weapon]);
+let weapon=0;document.getElementById("btn-weapon").onclick=()=>{weapon=(weapon+1)%3;toast("Senjata: "+["Tangan kosong","Besi panjang","Pistol"][weapon])};
+document.getElementById("btn-attack").onclick=()=>{if(attackCooldown>0)return;attackCooldown=.55;let target=null,best=weapon===2?12:3.2;for(const npc of npcs){if(npc.userData.hp<=0)continue;const d=npc.position.distanceTo(player.position);if(d<best){best=d;target=npc}}if(target){target.userData.hp--;target.position.x+=(target.position.x-player.position.x)*.18;target.position.z+=(target.position.z-player.position.z)*.18;if(target.userData.hp<=0){target.visible=false;money+=1000;updateHud();toast("Target dikalahkan • +Rp1.000")}else toast("Serangan kena! HP target: "+target.userData.hp)}else toast(weapon===2?"Tidak ada target dalam jangkauan":"Dekati target untuk menyerang")};
 renderer.domElement.addEventListener("pointerdown",e=>{if(e.clientX>innerWidth*.4)lastX=e.clientX});renderer.domElement.addEventListener("pointermove",e=>{if(lastX!==null&&e.buttons){yaw-=(e.clientX-lastX)*.006;lastX=e.clientX}});renderer.domElement.addEventListener("pointerup",()=>lastX=null);
 const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05),forward=(keys.KeyW||keys.ArrowUp?-1:0)+(keys.KeyS||keys.ArrowDown?1:0)+joyY,side=(keys.KeyD||keys.ArrowRight?1:0)+(keys.KeyA||keys.ArrowLeft?-1:0)+joyX;const speed=(sprinting||keys.ShiftLeft||keys.ShiftRight?.22:.12)*dt*60;
-if(Math.hypot(side,forward)>.06){const angle=Math.atan2(side,forward)+yaw;player.position.x+=Math.sin(angle)*speed;player.position.z+=Math.cos(angle)*speed;player.rotation.y=angle}
+if(Math.hypot(side,forward)>.06){const angle=Math.atan2(side,forward)+yaw;player.position.x+=Math.sin(angle)*speed;player.position.z+=Math.cos(angle)*speed;player.rotation.y=angle}collectCoins();attackCooldown=Math.max(0,attackCooldown-dt);for(const npc of npcs){if(!npc.visible)continue;npc.userData.phase+=dt*.7;npc.position.x=npc.userData.home.x+Math.sin(npc.userData.phase)*2.4;npc.position.z=npc.userData.home.z+Math.cos(npc.userData.phase*.8)*1.8;npc.rotation.y=Math.atan2(player.position.x-npc.position.x,player.position.z-npc.position.z)}
 if(keys.Space&&grounded){velY=.22;grounded=false}if(!grounded){player.position.y+=velY*dt*60;velY-=.012*dt*60;if(player.position.y<=0){player.position.y=0;velY=0;grounded=true}}
 const dist=7,target=new THREE.Vector3(player.position.x+Math.sin(yaw)*dist,player.position.y+3.1,player.position.z+Math.cos(yaw)*dist);camera.position.lerp(target,.12);camera.lookAt(player.position.x,player.position.y+1.25,player.position.z);renderer.render(scene,camera)}
 camera.position.set(0,4,42);animate();addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
