@@ -9,7 +9,8 @@
     "preview": "vite preview --host 0.0.0.0"
   },
   "dependencies": {
-    "@babylonjs/core": "^7.54.3"
+    "@babylonjs/core": "^7.54.3",
+    "three": "0.160.0"
   },
   "devDependencies": {
     "vite": "^6.0.0"
