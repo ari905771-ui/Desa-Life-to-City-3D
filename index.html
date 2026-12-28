@@ -123,7 +123,7 @@ document.getElementById("file-carter").onchange=e=>upload(e.target.files[0],"car
 document.getElementById("file-map").onchange=e=>upload(e.target.files[0],"map");
 const menu=document.getElementById("menu-overlay"),hud=document.getElementById("hud");
 document.getElementById("btn-play").onclick=()=>{menu.style.opacity="0";setTimeout(()=>{menu.style.display="none";hud.style.display="block"},500)};
-document.getElementById("btn-menu").onclick=()=>{hud.style.display="none";menu.style.display="flex";setTimeout(()=>menu.style.opacity="1",10)};
+// Menu kembali ditangani oleh tombol Keluar pada layar pause.
 let paused=false;const pauseScreen=document.getElementById("pause-screen");
 function setPaused(v){paused=v;pauseScreen.style.display=v?"flex":"none";if(v)resetJoy()}
 document.getElementById("btn-pause").onclick=()=>setPaused(true);
