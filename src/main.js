@@ -112,7 +112,7 @@ for (let x = 76; x < 112; x += 10) {
 
 const player = new (class {
   constructor() {
-    this.root = new BABYLON.TransformNode("player", scene);
+    this.root = new TransformNode("player", scene);
     this.body = MeshBuilder.CreateCapsule("player body", { height: 1.7, radius: 0.38 }, scene);
     this.body.parent = this.root;
     this.body.position.y = 1.05;
