@@ -1,0 +1,38 @@
+name: FICTOR Build and Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fictor-release
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install dependencies
+        run: npm install
+      - name: Build game
+        run: npm run build
+      - name: Package production build
+        run: cd dist && zip -r ../FICTOR-3D-Release.zip .
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v1.0.${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" FICTOR-3D-Release.zip \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "FICTOR 3D ${TAG}" \
+            --generate-notes
